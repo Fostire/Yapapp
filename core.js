@@ -3,6 +3,13 @@
 'use strict';
 var DEF = { ptsTask: 10, ptsHour: 15, taskThreshold: 4, taskBonus: 20, hourBlock: 4, hourBonus: 20,
             targetDaily: 200, targetWeekly: 190, targetYear: 180, u: 0 };
+/* Colour schemes: 4 colours = [low (0), halfway (50% of target), on target (100%), above & beyond (200% of target)] */
+var PRESETS = {
+  classic:    ['#a50021', '#ffeb84', '#63be7b', '#2f9bff'],
+  colorblind: ['#d55e00', '#f0e442', '#009e73', '#0072b2'],
+  pastel:     ['#e57373', '#fff3a0', '#81c995', '#64b5f6']
+};
+var SCHEME = { preset: 'classic', mode: 'grad', c: PRESETS.classic.slice() }, SCHEME_RGB = null;
 var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -26,11 +33,19 @@ function breakdown(t, h, s) {
 function score(t, h, s) { return breakdown(t, h, s).total; }
 
 function num(v, lo, hi, dflt) { v = parseFloat(String(v).replace(',', '.')); if (!isFinite(v)) return dflt; return Math.min(hi, Math.max(lo, v)); }
+function cleanScheme(o) {
+  o = o || {};
+  var c = Array.isArray(o.c) && o.c.length === 4 && o.c.every(function (x) { return /^#[0-9a-f]{6}$/i.test(x); }) ? o.c.map(function (x) { return x.toLowerCase(); }) : PRESETS.classic.slice();
+  return { preset: o.preset === 'custom' || PRESETS[o.preset] ? o.preset : 'classic', mode: o.mode === 'steps' ? 'steps' : 'grad', c: c };
+}
 function cleanSettings(o) {
   o = o || {}; var r = {}, k;
   for (k in DEF) r[k] = num(o[k], 0, 1e6, DEF[k]);
+  r.scheme = cleanScheme(o.scheme);
   return r;
 }
+function hex2rgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+function setScheme(o) { SCHEME = cleanScheme(o); SCHEME_RGB = SCHEME.c.map(hex2rgb); }
 function cleanDay(x) {
   if (!x || !/^\d{4}-\d\d-\d\d$/.test(x.d)) return null;
   var r = { d: x.d, t: Math.floor(num(x.t, 0, 999, 0)), h: Math.round(num(x.h, 0, 24, 0) * 100) / 100, u: +x.u || 0 };
@@ -90,15 +105,19 @@ function trendLabel(slope, target) {
   return slope > th ? 'up' : slope < -th ? 'down' : 'steady';
 }
 
-/* ---- colour: dark red (0) -> yellow (half of target) -> green (target) -> light blue (above target) ---- */
-var ST = [[165, 0, 33], [255, 235, 132], [99, 190, 123]];
+/* ---- colour: smooth gradient low -> halfway -> target -> (2x target), or 4 flat steps ---- */
 function color(s, t) {
+  if (!SCHEME_RGB) setScheme(SCHEME);
   if (!(t > 0)) t = 1;
-  if (s > t) return ['#9dd3f2', '#0f3550'];
-  var f = Math.max(0, s) / t, a, b, u;
-  if (f < 0.5) { a = ST[0]; b = ST[1]; u = f / 0.5; } else { a = ST[1]; b = ST[2]; u = (f - 0.5) / 0.5; }
-  var c = [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * u); });
-  return ['rgb(' + c.join(',') + ')', f < 0.2 ? '#ffffff' : '#1a1a1a'];
+  var f = Math.max(0, s) / t, R = SCHEME_RGB, c;
+  if (SCHEME.mode === 'steps') c = R[f < 0.5 ? 0 : f < 1 ? 1 : f < 1.5 ? 2 : 3];
+  else {
+    var a, b, u;
+    if (f < 0.5) { a = R[0]; b = R[1]; u = f / 0.5; } else if (f < 1) { a = R[1]; b = R[2]; u = (f - 0.5) / 0.5; }
+    else { a = R[2]; b = R[3]; u = Math.min(1, f - 1); }
+    c = [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * u); });
+  }
+  return ['rgb(' + c.join(',') + ')', (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 < 140 ? '#ffffff' : '#1a1a1a'];
 }
 
 /* ---- merging data from a backup / another device: newest edit per day wins ---- */
@@ -113,7 +132,7 @@ function mergeDays(map, list) {
 }
 
 var api = { DEF: DEF, MON: MON, DOW: DOW, dn: dn, dk: dk, todayKey: todayKey, wd: wd, fmtShort: fmtShort, fmtDate: fmtDate,
-  breakdown: breakdown, score: score, cleanSettings: cleanSettings, cleanDay: cleanDay, compute: compute,
+  PRESETS: PRESETS, setScheme: setScheme, cleanScheme: cleanScheme, breakdown: breakdown, score: score, cleanSettings: cleanSettings, cleanDay: cleanDay, compute: compute,
   weekdayAvg: weekdayAvg, monthAvg: monthAvg, streak: streak, forecast: forecast, trendLabel: trendLabel,
   color: color, mergeDays: mergeDays };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;

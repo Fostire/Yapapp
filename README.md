@@ -1,4 +1,4 @@
-# Productivity Tracker (PWA) v2
+# Productivity Tracker (PWA) v3
 
 Offline-first. All data is stored on the device (IndexedDB). No accounts, no servers, no tracking.
 
@@ -17,7 +17,7 @@ In Firefox for Android: open the site, menu (three dots) -> Install (or "Add to 
 Keep using the same browser afterwards: the data lives in that browser's storage for that site address.
 
 ## Updating the app later
-Edit the files, then change VERSION in sw.js (for example pt-v2 -> pt-v3) so devices fetch the new files.
+Edit the files, then change VERSION in sw.js (for example pt-v3 -> pt-v4) so devices fetch the new files.
 
 ## Backups
 Settings -> "Back up" downloads a JSON file. "Restore / merge" imports one; for each day the newest edit wins.

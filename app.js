@@ -237,7 +237,7 @@ var FIELDS = [
   ['taskThreshold', 'Task bonus: more than this many tasks', 'Bonus applies when tasks are MORE than this number'], ['taskBonus', 'Task bonus points', ''],
   ['hourBlock', 'Hours bonus: block size (hours)', 'Set to 0 to turn the hours bonus off'], ['hourBonus', 'Hours bonus: points per full block', 'Default: 4 h = 20, 8 h = 40, 12 h = 60'],
   ['TARGETS'],
-  ['targetDaily', 'Daily target score', 'Full green at this score; light blue above it'], ['targetWeekly', 'Target for 7-day average', ''], ['targetYear', 'Target for year average', '']
+  ['targetDaily', 'Daily target score', 'Your colors reach "on target" at this score and "above and beyond" at twice it'], ['targetWeekly', 'Target for 7-day average', ''], ['targetYear', 'Target for year average', '']
 ];
 function renderSet() {
   var el = $('set'), h = '<h2>Settings</h2><div class="card" style="padding:4px 14px">';
@@ -246,13 +246,34 @@ function renderSet() {
     else h += '<div class="fr"><label for="s_' + f[0] + '">' + f[1] + (f[2] ? '<small>' + f[2] + '</small>' : '') + '</label><input id="s_' + f[0] + '" data-k="' + f[0] + '" inputmode="decimal" value="' + S.settings[f[0]] + '"></div>';
   });
   h += '</div><div class="card"><h3>Score preview</h3><div class="fr" style="border:0"><label>Example day: tasks / hours</label><input id="pv_t" inputmode="numeric" value="' + S.prev.t + '" style="width:60px"><input id="pv_h" inputmode="decimal" value="' + S.prev.h + '" style="width:60px"></div><div id="pv" class="scorecard card" style="margin:6px 0 0"></div><div class="note">Tune the points until a day you consider "good" shows the score you want. Changing any value re-scores your entire history.</div></div>';
+  h += colorsCard();
   var lb = S.meta.lastBackup;
   h += '<div class="card"><h3>Your data</h3><div class="note" style="margin:0 0 8px">' + S.days.size + ' day records stored on this device only. Last backup: ' + (lb ? new Date(lb).toLocaleDateString() : 'never') + '</div>' +
     '<button class="btn pri" id="bk">Back up (download file)</button><button class="btn" id="rs">Restore / merge from backup file</button><button class="btn" id="csv">Export CSV</button>' +
     '<input type="file" id="file" accept=".json,application/json" hidden><button class="btn bad" id="wipe">Delete all data</button></div>';
-  h += '<div class="note" style="text-align:center">Productivity Tracker v2 · works offline · data stays on your device</div>';
-  el.innerHTML = h; pv();
+  h += '<div class="note" style="text-align:center">Productivity Tracker v3 · works offline · data stays on your device</div>';
+  el.innerHTML = h; colorsUI();
 }
+var PNAMES = [['classic', 'Classic'], ['colorblind', 'Color-blind'], ['pastel', 'Pastel'], ['custom', 'Custom']];
+var CLAB = [['Low score', 'Used at a score of 0'], ['Halfway', 'Half of your daily target'], ['On target', 'Your daily target'], ['Above and beyond', 'Twice your target (gradient) / 1.5x (steps)']];
+function colorsCard() {
+  var sc = S.settings.scheme;
+  return '<div class="card" id="colors"><h3>Score colors</h3><div class="seg sm" id="presets">' + PNAMES.map(function (p) { return '<button data-p="' + p[0] + '"' + (sc.preset === p[0] ? ' class="on"' : '') + '>' + p[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="seg sm" id="modes"><button data-m="grad"' + (sc.mode === 'grad' ? ' class="on"' : '') + '>Smooth gradient</button><button data-m="steps"' + (sc.mode === 'steps' ? ' class="on"' : '') + '>4 steps</button></div>' +
+    CLAB.map(function (l, i) { return '<div class="fr"><label for="ci' + i + '">' + l[0] + '<small>' + l[1] + '</small></label><input type="color" id="ci' + i + '" data-ci="' + i + '" value="' + sc.c[i] + '"></div>'; }).join('') +
+    '<div id="cprev" class="cprev"></div><div class="cl"><span>0</span><span>target</span><span>2× target</span></div>' +
+    '<div class="note">Gradient blends smoothly between the four colors. Steps shows four flat colors: low below 50% of target, then halfway, on target from 100%, and above and beyond from 150%.</div></div>';
+}
+function colorsUI() {
+  var sc = S.settings.scheme, cells = '', i, v;
+  for (i = 0; i <= 40; i++) { v = i / 40 * 2 * tcol(); cells += '<i style="background:' + C.color(v, tcol())[0] + '"></i>'; }
+  $('cprev').innerHTML = cells;
+  Array.prototype.forEach.call(document.querySelectorAll('#presets button'), function (b) { b.classList.toggle('on', b.dataset.p === sc.preset); });
+  Array.prototype.forEach.call(document.querySelectorAll('#modes button'), function (b) { b.classList.toggle('on', b.dataset.m === sc.mode); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ci]'), function (el) { el.value = sc.c[+el.dataset.ci]; });
+  pv();
+}
+function schemeChanged(save) { C.setScheme(S.settings.scheme); S.settings.scheme = C.cleanScheme(S.settings.scheme); colorsUI(); if (save) saveSettings(); }
 function pv() {
   var t = parseT($('pv_t').value) || 0, h = parseH($('pv_h').value) || 0, b = C.breakdown(t, h, S.settings), c = C.color(b.total, tcol()), el = $('pv');
   S.prev = { t: t, h: h };
@@ -279,7 +300,7 @@ function doRestore(file) {
     try {
       var d = JSON.parse(fr.result); if (d.app !== 'productivity-tracker' || !Array.isArray(d.days)) throw 0;
       var ch = C.mergeDays(S.days, d.days), msg = ch.length + ' day' + (ch.length === 1 ? '' : 's') + ' added or updated';
-      if (d.settings && (+d.settings.u || 0) > (S.settings.u || 0)) { S.settings = C.cleanSettings(d.settings); S.settings.u = +d.settings.u; metaSet('settings', S.settings); msg += ', settings updated'; }
+      if (d.settings && (+d.settings.u || 0) > (S.settings.u || 0)) { S.settings = C.cleanSettings(d.settings); S.settings.u = +d.settings.u; C.setScheme(S.settings.scheme); metaSet('settings', S.settings); msg += ', settings updated'; }
       recompute(); putDays(ch).then(function () { toast(msg); route(); });
     } catch (e) { toast('That does not look like a backup file from this app.', 4000); }
   };
@@ -325,15 +346,21 @@ function wire() {
     var row = e.target.closest && e.target.closest('.row'); if (row && row.dataset.d) { S.date = row.dataset.d; location.hash = '#today'; }
   });
   var set = $('set');
-  set.addEventListener('input', function (e) { if (e.target.id === 'pv_t' || e.target.id === 'pv_h') pv(); });
+  set.addEventListener('input', function (e) {
+    if (e.target.id === 'pv_t' || e.target.id === 'pv_h') pv();
+    else if (e.target.dataset && e.target.dataset.ci != null) { var sc = S.settings.scheme; sc.c[+e.target.dataset.ci] = e.target.value; sc.preset = 'custom'; schemeChanged(false); }
+  });
   set.addEventListener('change', function (e) {
+    if (e.target.dataset && e.target.dataset.ci != null) { saveSettings(); return; }
     var k = e.target.dataset && e.target.dataset.k; if (!k) return;
     var v = parseFloat(String(e.target.value).replace(',', '.'));
     if (!isFinite(v) || v < 0) { e.target.value = S.settings[k]; toast('Please enter a number, 0 or more'); return; }
     S.settings[k] = v; saveSettings(); recompute(); pv(); toast('Settings saved, history re-scored');
   });
   set.addEventListener('click', function (e) {
-    var id = e.target.id;
+    var id = e.target.id, sc = S.settings.scheme, d = e.target.dataset || {};
+    if (d.p) { if (d.p !== 'custom') sc.c = C.PRESETS[d.p].slice(); sc.preset = d.p; schemeChanged(true); return; }
+    if (d.m) { sc.mode = d.m; schemeChanged(true); return; }
     if (id === 'bk') doBackup(); else if (id === 'csv') doCSV(); else if (id === 'rs') $('file').click();
     else if (id === 'wipe') {
       if (confirm('Delete ALL entries on this device? This cannot be undone. Back up first if unsure.')) {
@@ -350,7 +377,7 @@ async function init() {
   all.forEach(function (x) { var c = C.cleanDay(x); if (c) S.days.set(c.d, c); });
   var m = (await tx('meta', 'readonly', function (s) { return s.getAll(); })) || [], ks = (await tx('meta', 'readonly', function (s) { return s.getAllKeys(); })) || [];
   ks.forEach(function (k, i) { S.meta[k] = m[i]; });
-  S.settings = C.cleanSettings(S.meta.settings); S.settings.u = (S.meta.settings && +S.meta.settings.u) || 0;
+  S.settings = C.cleanSettings(S.meta.settings); S.settings.u = (S.meta.settings && +S.meta.settings.u) || 0; C.setScheme(S.settings.scheme);
   recompute(); wire(); route();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 }
