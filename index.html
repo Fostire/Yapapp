@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e6fd0">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Productivity Tracker</title>
+</head>
+<body>
+<main>
+  <section id="today" class="view">
+    <div id="strip" class="strip" aria-label="Last 7 days"></div>
+    <div id="banner" class="banner" hidden></div>
+    <div class="datebar">
+      <button class="ib" id="prev" aria-label="Previous day">‹</button>
+      <label class="dlab"><span id="dl">Today</span><small id="ds"></small><input type="date" id="dpick" aria-label="Pick a date"></label>
+      <button class="ib" id="next" aria-label="Next day">›</button>
+    </div>
+    <div class="card scorecard" id="sc"><div class="lab">Score</div><div class="big" id="scv">–</div><div class="sub" id="scs">Enter your numbers below</div></div>
+    <div class="card">
+      <label class="fl" for="t">Tasks completed</label>
+      <div class="step"><button class="ib" data-f="t" data-d="-1" aria-label="Fewer tasks">−</button><input id="t" inputmode="numeric" enterkeyhint="next" autocomplete="off" placeholder="0"><button class="ib" data-f="t" data-d="1" aria-label="More tasks">+</button></div>
+      <label class="fl" for="h">Productive hours</label>
+      <div class="step"><button class="ib" data-f="h" data-d="-1" aria-label="Fewer hours">−</button><input id="h" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0"><button class="ib" data-f="h" data-d="1" aria-label="More hours">+</button></div>
+      <div class="foot"><span id="saved"></span><button class="link" id="clr">Clear this day</button></div>
+    </div>
+    <div class="card mini" id="tstats"></div>
+  </section>
+  <section id="dash" class="view" hidden></section>
+  <section id="hist" class="view" hidden></section>
+  <section id="set" class="view" hidden></section>
+</main>
+<nav>
+  <a href="#today" data-v="today"><b>✎</b>Today</a>
+  <a href="#dash" data-v="dash"><b>▦</b>Dashboard</a>
+  <a href="#hist" data-v="hist"><b>☰</b>History</a>
+  <a href="#set" data-v="set"><b>⚙</b>Settings</a>
+</nav>
+<div id="toast" role="status"></div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
